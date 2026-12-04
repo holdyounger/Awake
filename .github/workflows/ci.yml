@@ -31,7 +31,10 @@ jobs:
           $b = [IO.File]::ReadAllBytes("Awake_x64.exe")
           if ($b.Length -lt 1024) { throw "output too small" }
           if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) { throw "not a PE (MZ missing)" }
-          "Awake_x64.exe: $($b.Length) bytes, PE OK"
+          $pe = [BitConverter]::ToInt32($b, 0x3C)
+          $mach = [BitConverter]::ToUInt16($b, $pe + 4)
+          if ($mach -ne 0x8664) { throw "machine=0x$('{0:X4}' -f $mach) — not x64!" }
+          "Awake_x64.exe: $($b.Length) bytes, PE AMD64 OK"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -44,17 +47,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup MSVC (x86)
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          architecture: x86
+      - name: Setup MSVC host x64
+        shell: cmd
+        run: |
+          set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+          for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VCDIR=%%i"
+          call "%VCDIR%\VC\Auxiliary\Build\vcvarsall.bat" amd64_x86
+          where cl && cl 2>&1 | findstr /C:"Version"
 
       - name: Build Awake_x86.exe
         shell: cmd
         run: |
           rc /nologo /fo awake_x86.res awake.rc
           cl /nologo /O1 /GS- /W3 /c /Foawake_x86.obj awake.c
-          link /nologo /SUBSYSTEM:WINDOWS /NODEFAULTLIB /OUT:Awake_x86.exe awake_x86.obj awake_x86.res kernel32.lib user32.lib shell32.lib
+          link /nologo /SUBSYSTEM:WINDOWS /NODEFAULTLIB /MACHINE:X86 /OUT:Awake_x86.exe awake_x86.obj awake_x86.res kernel32.lib user32.lib shell32.lib
 
       - name: Verify PE
         shell: pwsh
@@ -62,7 +68,11 @@ jobs:
           $b = [IO.File]::ReadAllBytes("Awake_x86.exe")
           if ($b.Length -lt 1024) { throw "output too small" }
           if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) { throw "not a PE (MZ missing)" }
-          "Awake_x86.exe: $($b.Length) bytes, PE OK"
+          # machine field: must be i386 (0x014c) for a true x86 build
+          $pe = [BitConverter]::ToInt32($b, 0x3C)
+          $mach = [BitConverter]::ToUInt16($b, $pe + 4)
+          if ($mach -ne 0x14C) { throw "machine=0x$('{0:X4}' -f $mach) — not x86!" }
+          "Awake_x86.exe: $($b.Length) bytes, PE i386 OK"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
