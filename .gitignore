@@ -1,0 +1,10 @@
+# build artifacts
+*.obj
+*.res
+*.exe
+*.log
+out/
+.vs/
+
+# diagnostics
+tray_diag.log

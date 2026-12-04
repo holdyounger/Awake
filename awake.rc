@@ -1,0 +1,35 @@
+// awake.rc - resources for Awake.exe (ASCII only; rc.exe safe)
+// 默认按 x64 生成标识；x86 备胎构建传 /D ARCH_X86（见 build.bat）
+1 ICON "awake.ico"
+
+#ifdef ARCH_X86
+#define FILEDESC   "Awake - prevent sleep/screensaver (x86)"
+#define ORIGNAME   "Awake_x86.exe"
+#else
+#define FILEDESC   "Awake - prevent sleep/screensaver (x64)"
+#define ORIGNAME   "Awake.exe"
+#endif
+
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", FILEDESC
+      VALUE "FileVersion", "1.0.0.0"
+      VALUE "InternalName", "Awake"
+      VALUE "OriginalFilename", ORIGNAME
+      VALUE "ProductName", "Awake"
+      VALUE "ProductVersion", "1.0.0.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04B0
+  END
+END

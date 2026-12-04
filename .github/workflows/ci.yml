@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          architecture: x64
+
+      - name: Build Awake_x64.exe
+        shell: cmd
+        run: |
+          rc /nologo /fo awake_x64.res awake.rc
+          cl /nologo /O1 /GS- /W3 /c /Foawake_x64.obj awake.c
+          link /nologo /SUBSYSTEM:WINDOWS /NODEFAULTLIB /OUT:Awake_x64.exe awake_x64.obj awake_x64.res kernel32.lib user32.lib shell32.lib
+
+      - name: Verify PE
+        shell: pwsh
+        run: |
+          $b = [IO.File]::ReadAllBytes("Awake_x64.exe")
+          if ($b.Length -lt 1024) { throw "output too small" }
+          if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) { throw "not a PE (MZ missing)" }
+          "Awake_x64.exe: $($b.Length) bytes, PE OK"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Awake_x64
+          path: Awake_x64.exe
+
+  build-x86:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC (x86)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          architecture: x86
+
+      - name: Build Awake_x86.exe
+        shell: cmd
+        run: |
+          rc /nologo /fo awake_x86.res awake.rc
+          cl /nologo /O1 /GS- /W3 /c /Foawake_x86.obj awake.c
+          link /nologo /SUBSYSTEM:WINDOWS /NODEFAULTLIB /OUT:Awake_x86.exe awake_x86.obj awake_x86.res kernel32.lib user32.lib shell32.lib
+
+      - name: Verify PE
+        shell: pwsh
+        run: |
+          $b = [IO.File]::ReadAllBytes("Awake_x86.exe")
+          if ($b.Length -lt 1024) { throw "output too small" }
+          if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) { throw "not a PE (MZ missing)" }
+          "Awake_x86.exe: $($b.Length) bytes, PE OK"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Awake_x86
+          path: Awake_x86.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build-x64, build-x86 ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/Awake_x64/Awake_x64.exe
+            artifacts/Awake_x86/Awake_x86.exe
