@@ -47,17 +47,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup MSVC host x64
+      - name: Build Awake_x86.exe (amd64_x86 cross-compile)
         shell: cmd
         run: |
           set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
           for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VCDIR=%%i"
           call "%VCDIR%\VC\Auxiliary\Build\vcvarsall.bat" amd64_x86
-          where cl && cl 2>&1 | findstr /C:"Version"
-
-      - name: Build Awake_x86.exe
-        shell: cmd
-        run: |
           rc /nologo /fo awake_x86.res awake.rc
           cl /nologo /O1 /GS- /W3 /c /Foawake_x86.obj awake.c
           link /nologo /SUBSYSTEM:WINDOWS /NODEFAULTLIB /MACHINE:X86 /OUT:Awake_x86.exe awake_x86.obj awake_x86.res kernel32.lib user32.lib shell32.lib
